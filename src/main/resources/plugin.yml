@@ -1,15 +1,19 @@
+
 name: AureliaCoinflip
-version: 1.1.0
+version: 1.2.0
 main: net.aurelia.coinflip.AureliaCoinflip
 api-version: '1.21'
 folia-supported: true
 author: Aurelia Network
 description: ᴀᴜʀᴇʟɪᴀ ᴏᴅᴀʟɪ ʏᴀᴢɪ-ᴛᴜʀᴀ ᴍɪɴɪ ᴏʏᴜɴᴜ.
 
+softdepend:
+  - Vault
+
 commands:
   cf:
     description: ᴀᴜʀᴇʟɪᴀ ᴄᴏɪɴғʟɪᴘ ᴀɴᴀ ᴍᴇɴüѕüɴü ᴀçᴀʀ.
-    usage: /cf [oyna|hak|oda|yardim]
+    usage: /cf [oyna|hak|oda|davetler|yardim]
     aliases: [coinflip]
 
 permissions:
