@@ -1,0 +1,18 @@
+settings:
+  prefix: "&#A970FFᴀᴜʀᴇʟɪᴀ &7»"
+  language: "tr"
+  sounds: true
+
+menu:
+  title: "&#A970FFᴀᴜʀᴇʟɪᴀ &#FFFFFFᴄᴏɪɴғʟɪᴘ"
+  size: 27
+
+messages:
+  selected: "&#FFFFFFѕᴇçɪᴍɪɴ: &#A970FF%choice%"
+  result: "&#FFFFFFѕᴏɴᴜç: &#A970FF%result%"
+  win: "&#55FF55ᴛᴇʙʀɪᴋʟᴇʀ! ᴅᴏğʀᴜ ᴛᴀʜᴍɪɴ ᴇᴛᴛɪɴ."
+  lose: "&#FF5555ʙᴜ ᴋᴇᴢ ᴏʟᴍᴀᴅɪ. ᴛᴇᴋʀᴀʀ ᴅᴇɴᴇʏᴇʙɪʟɪʀsɪɴ."
+
+  limits:
+  daily-plays: 20
+  reset: "00:00"
