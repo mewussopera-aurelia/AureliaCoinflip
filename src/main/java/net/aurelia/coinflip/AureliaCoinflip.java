@@ -3,9 +3,7 @@ package net.aurelia.coinflip;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
-import java.util.Map;
-import java.util.HashMap;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 import org.bukkit.Bukkit;
@@ -30,12 +28,16 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
             ChatColor.LIGHT_PURPLE + "ᴀᴜʀᴇʟɪᴀ " + ChatColor.GRAY + "» ";
 
     private static final String MENU_TITLE =
-            ChatColor.DARK_PURPLE + "Aurelia " + ChatColor.LIGHT_PURPLE + "Coinflip";
+            ChatColor.DARK_PURPLE + "ᴀᴜʀᴇʟɪᴀ ᴄᴏɪɴғʟɪᴘ";
 
     private static final int DAILY_LIMIT = 20;
 
     private final Map<UUID, Integer> dailyPlays = new HashMap<>();
     private final Map<UUID, String> playDates = new HashMap<>();
+
+    private final Map<UUID, Room> rooms = new HashMap<>();
+    private final Map<UUID, UUID> memberRooms = new HashMap<>();
+    private final Map<UUID, Set<UUID>> invitations = new HashMap<>();
 
     private LocalDate getToday() {
         return LocalDate.now(ZoneId.of("Europe/Istanbul"));
@@ -44,7 +46,6 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
     @Override
     public void onEnable() {
         saveDefaultConfig();
-
         loadPlayerData();
 
         if (getCommand("cf") != null) {
@@ -54,15 +55,18 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
 
         getServer().getPluginManager().registerEvents(this, this);
 
-        getLogger().info("AureliaCoinflip etkinlestirildi. Folia destegi acik.");
+        getLogger().info("AureliaCoinflip etkinlestirildi.");
     }
 
     @Override
     public void onDisable() {
         savePlayerData();
+        rooms.clear();
+        memberRooms.clear();
+        invitations.clear();
     }
 
-    private void loadPlayerData() {
+    private synchronized void loadPlayerData() {
         if (!getConfig().isConfigurationSection("player-data")) return;
 
         for (String key : getConfig().getConfigurationSection("player-data").getKeys(false)) {
@@ -80,7 +84,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         }
     }
 
-    private void savePlayerData() {
+    private synchronized void savePlayerData() {
         for (UUID uuid : dailyPlays.keySet()) {
             String path = "player-data." + uuid;
 
@@ -91,27 +95,24 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         saveConfig();
     }
 
-    private int getRemainingPlays(UUID uuid) {
+    private synchronized int getRemainingPlays(UUID uuid) {
         String today = getToday().toString();
-        String savedDate = playDates.get(uuid);
 
-        if (!today.equals(savedDate)) {
+        if (!today.equals(playDates.get(uuid))) {
             dailyPlays.put(uuid, 0);
             playDates.put(uuid, today);
             savePlayerData();
         }
 
-        return DAILY_LIMIT - dailyPlays.getOrDefault(uuid, 0);
+        return Math.max(0, DAILY_LIMIT - dailyPlays.getOrDefault(uuid, 0));
     }
 
-    private boolean usePlay(Player player) {
+    private synchronized boolean usePlay(Player player) {
         UUID uuid = player.getUniqueId();
 
-        int remaining = getRemainingPlays(uuid);
-
-        if (remaining <= 0) {
+        if (getRemainingPlays(uuid) <= 0) {
             player.sendMessage(PREFIX + ChatColor.RED
-                    + "Gunluk 20 oyun hakkini doldurdun. Yarin tekrar deneyebilirsin.");
+                    + "ɢüɴʟüᴋ 20 ᴏʏᴜɴ ʜᴀᴋᴋɪɴɪ ᴅᴏʟᴅᴜʀᴅᴜɴ!");
             return false;
         }
 
@@ -119,86 +120,265 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         playDates.put(uuid, getToday().toString());
 
         savePlayerData();
-
         return true;
     }
 
     @Override
-    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+    public synchronized boolean onCommand(
+            CommandSender sender,
+            Command command,
+            String label,
+            String[] args
+    ) {
         if (!(sender instanceof Player player)) {
             sender.sendMessage("Bu komut oyuncular tarafindan kullanilabilir.");
             return true;
         }
 
         if (args.length == 0 || args[0].equalsIgnoreCase("oyna")) {
-            openMenu(player);
+            openMainMenu(player);
             return true;
         }
 
         if (args[0].equalsIgnoreCase("hak")) {
-            int remaining = getRemainingPlays(player.getUniqueId());
-
             player.sendMessage(PREFIX + ChatColor.WHITE
-                    + "Kalan gunluk oyun hakkin: "
-                    + ChatColor.LIGHT_PURPLE + remaining
-                    + ChatColor.WHITE + "/" + DAILY_LIMIT);
+                    + "ᴋᴀʟᴀɴ ʜᴀᴋᴋɪɴ: "
+                    + ChatColor.LIGHT_PURPLE
+                    + getRemainingPlays(player.getUniqueId())
+                    + "/" + DAILY_LIMIT);
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("oda")) {
+            openMainMenu(player);
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("davetler")) {
+            openInvitations(player);
             return true;
         }
 
         if (args[0].equalsIgnoreCase("yardim")) {
             player.sendMessage(PREFIX + ChatColor.WHITE + "/cf "
-                    + ChatColor.GRAY + "- Yazi-tura menusunu acar.");
+                    + ChatColor.GRAY + "- ᴀɴᴀ ᴍᴇɴü");
+            player.sendMessage(PREFIX + ChatColor.WHITE + "/cf oda "
+                    + ChatColor.GRAY + "- ᴏᴅᴀ ᴍᴇɴüѕü");
+            player.sendMessage(PREFIX + ChatColor.WHITE + "/cf davetler "
+                    + ChatColor.GRAY + "- ɢᴇʟᴇɴ ᴅᴀᴠᴇᴛʟᴇʀ");
             player.sendMessage(PREFIX + ChatColor.WHITE + "/cf hak "
-                    + ChatColor.GRAY + "- Kalan oyun hakkini gosterir.");
-            player.sendMessage(PREFIX + ChatColor.WHITE + "/cf yardim "
-                    + ChatColor.GRAY + "- Yardim menusu.");
+                    + ChatColor.GRAY + "- ᴋᴀʟᴀɴ ᴏʏᴜɴ ʜᴀᴋᴋɪ");
             return true;
         }
 
         player.sendMessage(PREFIX + ChatColor.RED
-                + "Bilinmeyen komut. Kullanim: /cf [oyna|hak|yardim]");
+                + "ʙɪʟɪɴᴍᴇʏᴇɴ ᴋᴏᴍᴜᴛ!");
         return true;
     }
 
-    private void openMenu(Player player) {
-        int remaining = getRemainingPlays(player.getUniqueId());
+    private void openMainMenu(Player player) {
+        GuiHolder holder = new GuiHolder("MAIN", null);
+        Inventory inv = createGui(holder, 27, MENU_TITLE);
 
-        MenuHolder holder = new MenuHolder();
-        Inventory inventory = Bukkit.createInventory(holder, 27, MENU_TITLE);
-        holder.setInventory(inventory);
+        inv.setItem(11, button(Material.CHEST,
+                "&#A970FFᴏᴅᴀᴍ",
+                "§7ᴏᴅᴀ ᴏʟᴜşᴛᴜʀ ᴠᴇʏᴀ ʏöɴᴇᴛ"));
 
-        ItemStack yazı = button(
-                Material.GOLD_INGOT,
-                ChatColor.LIGHT_PURPLE + "YAZI",
-                ChatColor.GRAY + "Yazi sec ve sonucu gor."
-        );
+        inv.setItem(13, button(Material.COMPASS,
+                "&#A970FFᴀçɪᴋ ᴏᴅᴀʟᴀʀ",
+                "§7ᴅɪğᴇʀ ᴏʏᴜɴᴄᴜʟᴀʀɪɴ ᴏᴅᴀʟᴀʀɪɴɪ ɢöʀ"));
 
-        ItemStack tura = button(
-                Material.IRON_INGOT,
-                ChatColor.WHITE + "TURA",
-                ChatColor.GRAY + "Tura sec ve sonucu gor."
-        );
+        inv.setItem(15, button(Material.WRITABLE_BOOK,
+                "&#A970FFᴅᴀᴠᴇᴛʟᴇʀ",
+                "§7ɢᴇʟᴇɴ ᴏᴅᴀ ᴅᴀᴠᴇᴛʟᴇʀɪɴɪ ɢöʀ"));
 
-        ItemStack info = button(
-                Material.BOOK,
-                ChatColor.DARK_PURPLE + "AURELIA COINFLIP",
-                ChatColor.GRAY + "Bahis yok, para kullanilmaz.",
-                ChatColor.GRAY + "Sadece eglence amacli yazi-tura.",
-                ChatColor.WHITE + " ",
-                ChatColor.LIGHT_PURPLE + "Gunluk hakkin: "
-                        + ChatColor.WHITE + remaining + "/" + DAILY_LIMIT
-        );
+        player.openInventory(inv);
+    }
 
-        inventory.setItem(11, yazı);
-        inventory.setItem(13, info);
-        inventory.setItem(15, tura);
+    private void openRoomSettings(Player player) {
+        UUID owner = memberRooms.get(player.getUniqueId());
 
-        player.openInventory(inventory);
+        if (owner == null) {
+            Room room = new Room(player.getUniqueId(), player.getName());
+            rooms.put(player.getUniqueId(), room);
+            memberRooms.put(player.getUniqueId(), player.getUniqueId());
+            owner = player.getUniqueId();
+        }
+
+        Room room = rooms.get(owner);
+
+        if (room == null) return;
+
+        if (!room.owner.equals(player.getUniqueId())) {
+            openRoom(player, room);
+            return;
+        }
+
+        GuiHolder holder = new GuiHolder("SETTINGS", owner);
+        Inventory inv = createGui(holder, 27,
+                "§5ᴀᴜʀᴇʟɪᴀ » ᴏᴅᴀ ᴀʏᴀʀʟᴀʀɪ");
+
+        inv.setItem(10, button(Material.ENDER_EYE,
+                room.publicRoom ? "§aᴀçɪᴋ ᴏᴅᴀ" : "§cöᴢᴇʟ ᴏᴅᴀ",
+                "§7ᴅᴇğɪşᴛɪʀᴍᴇᴋ ɪçɪɴ ᴛɪᴋʟᴀ"));
+
+        inv.setItem(12, button(Material.CHEST,
+                "§dᴏʏᴜɴᴄᴜ ᴋᴀᴘᴀѕɪᴛᴇѕɪ",
+                "§7ᴍᴇᴠᴄᴜᴛ: §f" + room.capacity,
+                "§7ᴅᴇğɪşᴛɪʀᴍᴇᴋ ɪçɪɴ ᴛɪᴋʟᴀ"));
+
+        inv.setItem(14, button(Material.PLAYER_HEAD,
+                "§dᴏʏᴜɴᴄᴜ ᴅᴀᴠᴇᴛ ᴇᴛ",
+                "§7çᴇᴠʀɪᴍɪçɪ ᴏʏᴜɴᴄᴜ ѕᴇç"));
+
+        inv.setItem(16, button(Material.ARROW,
+                "§fᴏᴅᴀʏᴀ ᴅöɴ"));
+
+        inv.setItem(22, button(Material.BARRIER,
+                "§cᴏᴅᴀʏɪ ᴋᴀᴘᴀᴛ",
+                "§7ᴏᴅᴀʏɪ ѕᴏɴʟᴀɴᴅɪʀ"));
+
+        player.openInventory(inv);
+    }
+
+    private void openRoom(Player player, Room room) {
+        GuiHolder holder = new GuiHolder("ROOM", room.owner);
+        Inventory inv = createGui(holder, 27,
+                "§5ᴀᴜʀᴇʟɪᴀ » " + room.name);
+
+        inv.setItem(10, button(Material.GOLD_INGOT,
+                "§dʏᴀᴢɪ",
+                "§7ʏᴀᴢɪ ᴛᴀʜᴍɪɴɪɴɪ ѕᴇç"));
+
+        inv.setItem(16, button(Material.IRON_INGOT,
+                "§fᴛᴜʀᴀ",
+                "§7ᴛᴜʀᴀ ᴛᴀʜᴍɪɴɪɴɪ ѕᴇç"));
+
+        inv.setItem(13, button(Material.BOOK,
+                "§dᴏᴅᴀ ʙɪʟɢɪѕɪ",
+                "§7ѕᴀʜɪᴘ: §f" + room.ownerName,
+                "§7ᴏʏᴜɴᴄᴜ: §f" + room.members.size()
+                        + "/" + room.capacity,
+                "§7ᴘᴜᴀɴɪɴ: §f"
+                        + room.points.getOrDefault(player.getUniqueId(), 0)));
+
+        inv.setItem(22, button(Material.OAK_DOOR,
+                "§cᴏᴅᴀᴅᴀɴ ᴀʏʀɪʟ"));
+
+        if (room.owner.equals(player.getUniqueId())) {
+            inv.setItem(26, button(Material.COMPARATOR,
+                    "§dᴏᴅᴀ ᴀʏᴀʀʟᴀʀɪ"));
+        }
+
+        player.openInventory(inv);
+    }
+
+    private void openRoomList(Player player) {
+        GuiHolder holder = new GuiHolder("ROOM_LIST", null);
+        Inventory inv = createGui(holder, 54,
+                "§5ᴀᴜʀᴇʟɪᴀ » ᴀçɪᴋ ᴏᴅᴀʟᴀʀ");
+
+        int slot = 10;
+
+        for (Room room : rooms.values()) {
+            if (!room.publicRoom) continue;
+            if (room.members.size() >= room.capacity) continue;
+            if (slot > 43) break;
+
+            inv.setItem(slot, button(Material.PAPER,
+                    "§d" + room.name,
+                    "§7ѕᴀʜɪᴘ: §f" + room.ownerName,
+                    "§7ᴏʏᴜɴᴄᴜ: §f" + room.members.size()
+                            + "/" + room.capacity,
+                    "§aᴋᴀᴛɪʟᴍᴀᴋ ɪçɪɴ ᴛɪᴋʟᴀ"));
+
+            holder.targets.put(slot, room.owner);
+            slot++;
+            if (slot == 17) slot = 19;
+            if (slot == 26) slot = 28;
+            if (slot == 35) slot = 37;
+        }
+
+        inv.setItem(49, button(Material.ARROW, "§fɢᴇʀɪ"));
+        player.openInventory(inv);
+    }
+
+    private void openPlayerInvites(Player player) {
+        UUID owner = memberRooms.get(player.getUniqueId());
+        Room room = owner == null ? null : rooms.get(owner);
+
+        if (room == null || !room.owner.equals(player.getUniqueId())) return;
+
+        GuiHolder holder = new GuiHolder("PLAYER_INVITES", owner);
+        Inventory inv = createGui(holder, 54,
+                "§5ᴀᴜʀᴇʟɪᴀ » ᴏʏᴜɴᴄᴜ ᴅᴀᴠᴇᴛ ᴇᴛ");
+
+        int slot = 10;
+
+        for (Player target : Bukkit.getOnlinePlayers()) {
+            if (target.getUniqueId().equals(player.getUniqueId())) continue;
+            if (memberRooms.containsKey(target.getUniqueId())) continue;
+
+            inv.setItem(slot, button(Material.PLAYER_HEAD,
+                    "§d" + target.getName(),
+                    "§7ᴅᴀᴠᴇᴛ ɢöɴᴅᴇʀᴍᴇᴋ ɪçɪɴ ᴛɪᴋʟᴀ"));
+
+            holder.targets.put(slot, target.getUniqueId());
+            slot++;
+            if (slot == 17) slot = 19;
+            if (slot == 26) slot = 28;
+            if (slot == 35) slot = 37;
+            if (slot > 43) break;
+        }
+
+        inv.setItem(49, button(Material.ARROW, "§fɢᴇʀɪ"));
+        player.openInventory(inv);
+    }
+
+    private void openInvitations(Player player) {
+        GuiHolder holder = new GuiHolder("INVITATIONS", null);
+        Inventory inv = createGui(holder, 54,
+                "§5ᴀᴜʀᴇʟɪᴀ » ɢᴇʟᴇɴ ᴅᴀᴠᴇᴛʟᴇʀ");
+
+        Set<UUID> received = invitations.getOrDefault(
+                player.getUniqueId(), new LinkedHashSet<>());
+
+        int slot = 10;
+
+        for (UUID ownerId : new HashSet<>(received)) {
+            Room room = rooms.get(ownerId);
+
+            if (room == null) continue;
+
+            inv.setItem(slot, button(Material.LIME_DYE,
+                    "§a" + room.name,
+                    "§7ѕᴀʜɪᴘ: §f" + room.ownerName,
+                    "§aᴋᴀʙᴜʟ ᴇᴛ"));
+
+            holder.inviteActions.put(slot,
+                    new InviteAction(ownerId, true));
+
+            inv.setItem(slot + 1, button(Material.RED_DYE,
+                    "§cʀᴇᴅᴅᴇᴛ",
+                    "§7ʙᴜ ᴅᴀᴠᴇᴛɪ ʀᴇᴅᴅᴇᴛ"));
+
+            holder.inviteActions.put(slot + 1,
+                    new InviteAction(ownerId, false));
+
+            slot += 2;
+            if (slot == 18) slot = 19;
+            if (slot == 27) slot = 28;
+            if (slot == 36) slot = 37;
+            if (slot > 43) break;
+        }
+
+        inv.setItem(49, button(Material.ARROW, "§fɢᴇʀɪ"));
+        player.openInventory(inv);
     }
 
     @EventHandler
-    public void onMenuClick(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof MenuHolder)) return;
+    public synchronized void onMenuClick(InventoryClickEvent event) {
+        if (!(event.getInventory().getHolder() instanceof GuiHolder holder)) return;
 
         event.setCancelled(true);
 
@@ -206,52 +386,306 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
 
         int slot = event.getRawSlot();
 
-        if (slot != 11 && slot != 15) return;
+        if (slot < 0 || slot >= event.getInventory().getSize()) return;
 
-        if (!usePlay(player)) {
+        switch (holder.type) {
+            case "MAIN" -> {
+                if (slot == 11) {
+                    openRoomSettings(player);
+                } else if (slot == 13) {
+                    openRoomList(player);
+                } else if (slot == 15) {
+                    openInvitations(player);
+                }
+            }
+
+            case "SETTINGS" -> handleSettingsClick(player, holder, slot);
+
+            case "ROOM" -> handleRoomClick(player, holder, slot);
+
+            case "ROOM_LIST" -> handleRoomListClick(player, holder, slot);
+
+            case "PLAYER_INVITES" -> handlePlayerInviteClick(player, holder, slot);
+
+            case "INVITATIONS" -> handleInvitationClick(player, holder, slot);
+        }
+    }
+
+    private void handleSettingsClick(Player player, GuiHolder holder, int slot) {
+        Room room = rooms.get(holder.owner);
+
+        if (room == null) return;
+
+        if (!room.owner.equals(player.getUniqueId())) return;
+
+        if (slot == 10) {
+            room.publicRoom = !room.publicRoom;
+            openRoomSettings(player);
+        } else if (slot == 12) {
+            room.capacity = room.capacity >= 8 ? 2 : room.capacity + 2;
+            openRoomSettings(player);
+        } else if (slot == 14) {
+            openPlayerInvites(player);
+        } else if (slot == 16) {
+            openRoom(player, room);
+        } else if (slot == 22) {
+            closeRoom(room);
             player.closeInventory();
+            player.sendMessage(PREFIX + ChatColor.RED
+                    + "ᴏᴅᴀɴ ᴋᴀᴘᴀᴛɪʟᴅɪ.");
+        }
+    }
+
+    private void handleRoomClick(Player player, GuiHolder holder, int slot) {
+        Room room = rooms.get(holder.owner);
+
+        if (room == null) return;
+
+        if (slot == 10) {
+            playRoom(player, room, "YAZI");
+        } else if (slot == 16) {
+            playRoom(player, room, "TURA");
+        } else if (slot == 22) {
+            leaveRoom(player, room);
+        } else if (slot == 26 && room.owner.equals(player.getUniqueId())) {
+            openRoomSettings(player);
+        }
+    }
+
+    private void handleRoomListClick(Player player, GuiHolder holder, int slot) {
+        UUID owner = holder.targets.get(slot);
+
+        if (owner == null) {
+            if (slot == 49) openMainMenu(player);
             return;
         }
 
-        String chosen = slot == 11 ? "YAZI" : "TURA";
+        Room room = rooms.get(owner);
+
+        if (room == null || !room.publicRoom) {
+            player.sendMessage(PREFIX + ChatColor.RED + "ᴏᴅᴀ ʙᴜʟᴜɴᴀᴍᴀᴅɪ.");
+            openRoomList(player);
+            return;
+        }
+
+        joinRoom(player, room);
+    }
+
+    private void handlePlayerInviteClick(Player player, GuiHolder holder, int slot) {
+        UUID targetId = holder.targets.get(slot);
+
+        if (targetId == null) {
+            if (slot == 49) openRoomSettings(player);
+            return;
+        }
+
+        Room room = rooms.get(holder.owner);
+        Player target = Bukkit.getPlayer(targetId);
+
+        if (room == null || target == null) {
+            player.sendMessage(PREFIX + ChatColor.RED
+                    + "ᴏʏᴜɴᴄᴜ ᴄᴇᴠʀɪᴍɪçɪ ᴅᴇğɪʟ.");
+            openRoomSettings(player);
+            return;
+        }
+
+        invitations.computeIfAbsent(targetId,
+                key -> new LinkedHashSet<>()).add(room.owner);
+
+        sendToPlayer(target, PREFIX + ChatColor.LIGHT_PURPLE
+                + room.ownerName + " ѕᴀɴᴀ ᴏᴅᴀ ᴅᴀᴠᴇᴛɪ ɢöɴᴅᴇʀᴅɪ! /cf davetler");
+
+        player.sendMessage(PREFIX + ChatColor.GREEN
+                + "ᴅᴀᴠᴇᴛ ɢöɴᴅᴇʀɪʟᴅɪ: " + target.getName());
+
+        openRoomSettings(player);
+    }
+
+    private void handleInvitationClick(Player player, GuiHolder holder, int slot) {
+        InviteAction action = holder.inviteActions.get(slot);
+
+        if (action == null) {
+            if (slot == 49) openMainMenu(player);
+            return;
+        }
+
+        Set<UUID> received = invitations.get(player.getUniqueId());
+
+        if (received != null) {
+            received.remove(action.owner);
+        }
+
+        if (!action.accept) {
+            player.sendMessage(PREFIX + ChatColor.RED + "ᴅᴀᴠᴇᴛ ʀᴇᴅᴅᴇᴅɪʟᴅɪ.");
+            openInvitations(player);
+            return;
+        }
+
+        Room room = rooms.get(action.owner);
+
+        if (room == null) {
+            player.sendMessage(PREFIX + ChatColor.RED + "ᴏᴅᴀ ᴀʀᴛɪᴋ ᴍᴇᴠᴄᴜᴛ ᴅᴇğɪʟ.");
+            openInvitations(player);
+            return;
+        }
+
+        joinRoom(player, room);
+    }
+
+    private void joinRoom(Player player, Room room) {
+        UUID uuid = player.getUniqueId();
+
+        if (memberRooms.containsKey(uuid)) {
+            player.sendMessage(PREFIX + ChatColor.RED
+                    + "ᴢᴀᴛᴇɴ ʙɪʀ ᴏᴅᴀᴅᴀѕɪɴ.");
+            return;
+        }
+
+        if (room.members.size() >= room.capacity) {
+            player.sendMessage(PREFIX + ChatColor.RED + "ᴏᴅᴀ ᴅᴏʟᴜ!");
+            return;
+        }
+
+        room.members.add(uuid);
+        memberRooms.put(uuid, room.owner);
+
+        player.sendMessage(PREFIX + ChatColor.GREEN
+                + "ᴏᴅᴀʏᴀ ᴋᴀᴛɪʟᴅɪɴ!");
+        openRoom(player, room);
+    }
+
+    private void leaveRoom(Player player, Room room) {
+        UUID uuid = player.getUniqueId();
+
+        if (room.owner.equals(uuid)) {
+            closeRoom(room);
+            player.closeInventory();
+            player.sendMessage(PREFIX + ChatColor.RED
+                    + "ᴏᴅᴀ ѕᴀʜɪʙɪ ᴀʏʀɪʟᴅɪ. ᴏᴅᴀ ᴋᴀᴘᴀᴛɪʟᴅɪ.");
+            return;
+        }
+
+        room.members.remove(uuid);
+        room.choices.remove(uuid);
+        memberRooms.remove(uuid);
+
+        player.closeInventory();
+        player.sendMessage(PREFIX + ChatColor.GRAY + "ᴏᴅᴀᴅᴀɴ ᴀʏʀɪʟᴅɪɴ.");
+
+        notifyRoom(room, player.getName() + " ᴏᴅᴀᴅᴀɴ ᴀʏʀɪʟᴅɪ.");
+    }
+
+    private void closeRoom(Room room) {
+        for (UUID member : new HashSet<>(room.members)) {
+            memberRooms.remove(member);
+
+            Player target = Bukkit.getPlayer(member);
+
+            if (target != null) {
+                sendToPlayer(target, PREFIX + ChatColor.RED
+                        + "ᴏᴅᴀ ѕᴀʜɪʙɪ ᴛᴀʀᴀғɪɴᴅᴀɴ ᴋᴀᴘᴀᴛɪʟᴅɪ.");
+            }
+        }
+
+        rooms.remove(room.owner);
+
+        for (Set<UUID> set : invitations.values()) {
+            set.remove(room.owner);
+        }
+    }
+
+    private void playRoom(Player player, Room room, String choice) {
+        UUID uuid = player.getUniqueId();
+
+        if (!room.members.contains(uuid)) return;
+
+        if (room.choices.containsKey(uuid)) {
+            player.sendMessage(PREFIX + ChatColor.YELLOW
+                    + "ʙᴜ ᴛᴜʀᴅᴀ ᴢᴀᴛᴇɴ ѕᴇçɪᴍ ʏᴀᴘᴛɪɴ.");
+            return;
+        }
+
+        if (!usePlay(player)) return;
+
+        room.choices.put(uuid, choice);
+
+        player.sendMessage(PREFIX + ChatColor.LIGHT_PURPLE
+                + "ѕᴇçɪᴍɪɴ ᴀʟɪɴᴅɪ. ᴅɪğᴇʀ ᴏʏᴜɴᴄᴜʟᴀʀ ʙᴇᴋʟᴇɴɪʏᴏʀ...");
+
+        resolveRoundIfReady(room);
+    }
+
+    private void resolveRoundIfReady(Room room) {
+        List<UUID> active = new ArrayList<>();
+
+        for (UUID member : room.members) {
+            if (Bukkit.getPlayer(member) != null) {
+                active.add(member);
+            }
+        }
+
+        if (active.isEmpty() || !room.choices.keySet().containsAll(active)) return;
 
         String result = ThreadLocalRandom.current().nextBoolean()
                 ? "YAZI" : "TURA";
 
-        player.closeInventory();
+        notifyRoom(room, "§dѕᴏɴᴜç: §f" + result);
 
-        player.sendMessage("");
-        player.sendMessage(PREFIX + ChatColor.WHITE
-                + "Secimin: " + ChatColor.LIGHT_PURPLE + chosen);
+        for (UUID member : active) {
+            String choice = room.choices.get(member);
 
-        player.sendMessage(PREFIX + ChatColor.WHITE
-                + "Sonuc: "
-                + (result.equals("YAZI") ? ChatColor.LIGHT_PURPLE : ChatColor.AQUA)
-                + ChatColor.BOLD + result);
+            if (result.equals(choice)) {
+                room.points.put(member,
+                        room.points.getOrDefault(member, 0) + 1);
 
-        if (chosen.equals(result)) {
-            player.sendMessage(PREFIX + ChatColor.GREEN
-                    + "Tebrikler! Dogru tahmin ettin.");
-        } else {
-            player.sendMessage(PREFIX + ChatColor.GRAY
-                    + "Bu kez olmadi. Tekrar deneyebilirsin.");
+                Player target = Bukkit.getPlayer(member);
+
+                if (target != null) {
+                    sendToPlayer(target, PREFIX + ChatColor.GREEN
+                            + "ᴅᴏğʀᴜ ᴛᴀʜᴍɪɴ! +1 ᴘᴜᴀɴ. ᴛᴏᴘʟᴀᴍ: "
+                            + room.points.get(member));
+                }
+            } else {
+                Player target = Bukkit.getPlayer(member);
+
+                if (target != null) {
+                    sendToPlayer(target, PREFIX + ChatColor.RED
+                            + "ʙᴜ ᴛᴜʀ ᴏʟᴍᴀᴅɪ. ᴛᴇᴋʀᴀʀ ᴅᴇɴᴇ!");
+                }
+            }
         }
 
-        player.sendMessage(PREFIX + ChatColor.WHITE
-                + "Kalan hakkin: " + ChatColor.LIGHT_PURPLE
-                + getRemainingPlays(player.getUniqueId()) + "/" + DAILY_LIMIT);
+        room.choices.clear();
+    }
 
-        player.sendMessage("");
+    private void notifyRoom(Room room, String message) {
+        for (UUID member : room.members) {
+            Player target = Bukkit.getPlayer(member);
+
+            if (target != null) {
+                sendToPlayer(target, PREFIX + ChatColor.WHITE + message);
+            }
+        }
+    }
+
+    private void sendToPlayer(Player target, String message) {
+        target.getScheduler().run(this,
+                task -> target.sendMessage(message), null);
+    }
+
+    private Inventory createGui(GuiHolder holder, int size, String title) {
+        Inventory inv = Bukkit.createInventory(holder, size, title);
+        holder.inventory = inv;
+        return inv;
     }
 
     private ItemStack button(Material material, String name, String... lore) {
         ItemStack item = new ItemStack(material);
-
         ItemMeta meta = item.getItemMeta();
 
         if (meta != null) {
-            meta.setDisplayName(name);
-            meta.setLore(java.util.Arrays.asList(lore));
+            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', name));
+            meta.setLore(Arrays.asList(lore));
             item.setItemMeta(meta);
         }
 
@@ -259,24 +693,61 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
     }
 
     @Override
-    public java.util.List<String> onTabComplete(
+    public List<String> onTabComplete(
             CommandSender sender,
             Command command,
             String alias,
             String[] args
     ) {
         if (args.length == 1) {
-            return java.util.List.of("oyna", "hak", "yardim");
+            return Arrays.asList("oyna", "hak", "oda", "davetler", "yardim");
         }
 
-        return java.util.Collections.emptyList();
+        return Collections.emptyList();
     }
 
-    private static final class MenuHolder implements InventoryHolder {
-        private Inventory inventory;
+    private static final class Room {
+        final UUID owner;
+        final String ownerName;
+        final String name;
 
-        void setInventory(Inventory inventory) {
-            this.inventory = inventory;
+        final Set<UUID> members = new LinkedHashSet<>();
+        final Map<UUID, String> choices = new HashMap<>();
+        final Map<UUID, Integer> points = new HashMap<>();
+
+        boolean publicRoom = true;
+        int capacity = 4;
+
+        Room(UUID owner, String ownerName) {
+            this.owner = owner;
+            this.ownerName = ownerName;
+            this.name = ownerName + " Odasi";
+            members.add(owner);
+        }
+    }
+
+    private static final class InviteAction {
+        final UUID owner;
+        final boolean accept;
+
+        InviteAction(UUID owner, boolean accept) {
+            this.owner = owner;
+            this.accept = accept;
+        }
+    }
+
+    private static final class GuiHolder implements InventoryHolder {
+        final String type;
+        final UUID owner;
+
+        final Map<Integer, UUID> targets = new HashMap<>();
+        final Map<Integer, InviteAction> inviteActions = new HashMap<>();
+
+        Inventory inventory;
+
+        GuiHolder(String type, UUID owner) {
+            this.type = type;
+            this.owner = owner;
         }
 
         @Override
