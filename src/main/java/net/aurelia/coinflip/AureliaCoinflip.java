@@ -6,9 +6,13 @@ import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
+import net.milkbowl.vault.economy.Economy;
+import net.milkbowl.vault.economy.EconomyResponse;
+
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -20,6 +24,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class AureliaCoinflip extends JavaPlugin implements Listener, TabExecutor {
@@ -31,9 +36,18 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
             ChatColor.DARK_PURPLE + "ᴀᴜʀᴇʟɪᴀ ᴄᴏɪɴғʟɪᴘ";
 
     private static final int DAILY_LIMIT = 20;
+    private static final int DAILY_ROOM_LIMIT = 5;
+    private static final int MAX_ROOM_CAPACITY = 20;
+    private static final int CHAMPIONSHIP_ROUNDS = 10;
+    private static final double CHAMPION_REWARD = 1_000_000.0;
+
+    private Economy economy;
 
     private final Map<UUID, Integer> dailyPlays = new HashMap<>();
     private final Map<UUID, String> playDates = new HashMap<>();
+
+    private final Map<UUID, Integer> dailyRoomEntries = new HashMap<>();
+    private final Map<UUID, String> roomEntryDates = new HashMap<>();
 
     private final Map<UUID, Room> rooms = new HashMap<>();
     private final Map<UUID, UUID> memberRooms = new HashMap<>();
@@ -55,6 +69,8 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
 
         getServer().getPluginManager().registerEvents(this, this);
 
+        setupEconomy();
+
         getLogger().info("AureliaCoinflip etkinlestirildi.");
     }
 
@@ -64,6 +80,25 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         rooms.clear();
         memberRooms.clear();
         invitations.clear();
+    }
+
+    private boolean setupEconomy() {
+        if (Bukkit.getPluginManager().getPlugin("Vault") == null) {
+            getLogger().warning("Vault bulunamadi! Sampiyonluk odemeleri kullanilamaz.");
+            return false;
+        }
+
+        RegisteredServiceProvider<Economy> registration =
+                getServer().getServicesManager().getRegistration(Economy.class);
+
+        if (registration == null) {
+            getLogger().warning("Vault ekonomi saglayicisi bulunamadi!");
+            return false;
+        }
+
+        economy = registration.getProvider();
+        getLogger().info("Vault ekonomi baglantisi basarili.");
+        return true;
     }
 
     private synchronized void loadPlayerData() {
@@ -78,6 +113,13 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
 
                 playDates.put(uuid,
                         getConfig().getString("player-data." + key + ".date", ""));
+
+                dailyRoomEntries.put(uuid,
+                        getConfig().getInt("player-data." + key + ".room-entries", 0));
+
+                roomEntryDates.put(uuid,
+                        getConfig().getString("player-data." + key + ".room-date", ""));
+
             } catch (IllegalArgumentException exception) {
                 getLogger().warning("Gecersiz oyuncu UUID verisi: " + key);
             }
@@ -85,11 +127,21 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
     }
 
     private synchronized void savePlayerData() {
-        for (UUID uuid : dailyPlays.keySet()) {
+        Set<UUID> allPlayers = new HashSet<>();
+        allPlayers.addAll(dailyPlays.keySet());
+        allPlayers.addAll(dailyRoomEntries.keySet());
+
+        for (UUID uuid : allPlayers) {
             String path = "player-data." + uuid;
 
-            getConfig().set(path + ".plays", dailyPlays.get(uuid));
-            getConfig().set(path + ".date", playDates.get(uuid));
+            getConfig().set(path + ".plays", dailyPlays.getOrDefault(uuid, 0));
+            getConfig().set(path + ".date", playDates.getOrDefault(uuid, ""));
+
+            getConfig().set(path + ".room-entries",
+                    dailyRoomEntries.getOrDefault(uuid, 0));
+
+            getConfig().set(path + ".room-date",
+                    roomEntryDates.getOrDefault(uuid, ""));
         }
 
         saveConfig();
@@ -104,7 +156,8 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
             savePlayerData();
         }
 
-        return Math.max(0, DAILY_LIMIT - dailyPlays.getOrDefault(uuid, 0));
+        return Math.max(0,
+                DAILY_LIMIT - dailyPlays.getOrDefault(uuid, 0));
     }
 
     private synchronized boolean usePlay(Player player) {
@@ -116,8 +169,41 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
             return false;
         }
 
-        dailyPlays.put(uuid, dailyPlays.getOrDefault(uuid, 0) + 1);
+        dailyPlays.put(uuid,
+                dailyPlays.getOrDefault(uuid, 0) + 1);
+
         playDates.put(uuid, getToday().toString());
+
+        savePlayerData();
+        return true;
+    }
+
+    private synchronized int getRemainingRoomEntries(UUID uuid) {
+        String today = getToday().toString();
+
+        if (!today.equals(roomEntryDates.get(uuid))) {
+            dailyRoomEntries.put(uuid, 0);
+            roomEntryDates.put(uuid, today);
+            savePlayerData();
+        }
+
+        return Math.max(0,
+                DAILY_ROOM_LIMIT - dailyRoomEntries.getOrDefault(uuid, 0));
+    }
+
+    private synchronized boolean useRoomEntry(Player player) {
+        UUID uuid = player.getUniqueId();
+
+        if (getRemainingRoomEntries(uuid) <= 0) {
+            player.sendMessage(PREFIX + ChatColor.RED
+                    + "ɢüɴʟüᴋ 5 ᴏᴅᴀ ᴋᴀᴛɪʟɪᴍ ʜᴀᴋᴋɪɴɪ ᴅᴏʟᴅᴜʀᴅᴜɴ!");
+            return false;
+        }
+
+        dailyRoomEntries.put(uuid,
+                dailyRoomEntries.getOrDefault(uuid, 0) + 1);
+
+        roomEntryDates.put(uuid, getToday().toString());
 
         savePlayerData();
         return true;
@@ -142,10 +228,16 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
 
         if (args[0].equalsIgnoreCase("hak")) {
             player.sendMessage(PREFIX + ChatColor.WHITE
-                    + "ᴋᴀʟᴀɴ ʜᴀᴋᴋɪɴ: "
+                    + "ᴋᴀʟᴀɴ ᴏʏᴜɴ ʜᴀᴋᴋɪɴ: "
                     + ChatColor.LIGHT_PURPLE
                     + getRemainingPlays(player.getUniqueId())
                     + "/" + DAILY_LIMIT);
+
+            player.sendMessage(PREFIX + ChatColor.WHITE
+                    + "ᴋᴀʟᴀɴ ᴏᴅᴀ ᴋᴀᴛɪʟɪᴍɪ: "
+                    + ChatColor.LIGHT_PURPLE
+                    + getRemainingRoomEntries(player.getUniqueId())
+                    + "/" + DAILY_ROOM_LIMIT);
             return true;
         }
 
@@ -167,7 +259,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
             player.sendMessage(PREFIX + ChatColor.WHITE + "/cf davetler "
                     + ChatColor.GRAY + "- ɢᴇʟᴇɴ ᴅᴀᴠᴇᴛʟᴇʀ");
             player.sendMessage(PREFIX + ChatColor.WHITE + "/cf hak "
-                    + ChatColor.GRAY + "- ᴋᴀʟᴀɴ ᴏʏᴜɴ ʜᴀᴋᴋɪ");
+                    + ChatColor.GRAY + "- ᴋᴀʟᴀɴ ᴏʏᴜɴ ᴠᴇ ᴏᴅᴀ ʜᴀᴋᴋɪ");
             return true;
         }
 
@@ -180,17 +272,17 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         GuiHolder holder = new GuiHolder("MAIN", null);
         Inventory inv = createGui(holder, 27, MENU_TITLE);
 
-       inv.setItem(11, button(Material.CHEST,
-        ChatColor.LIGHT_PURPLE + "ᴏᴅᴀᴍ",
-        ChatColor.GRAY + "ᴏᴅᴀ ᴏʟᴜşᴛᴜʀ ᴠᴇʏᴀ ʏöɴᴇᴛ"));
+        inv.setItem(11, button(Material.CHEST,
+                ChatColor.LIGHT_PURPLE + "ᴏᴅᴀᴍ",
+                ChatColor.GRAY + "ᴏᴅᴀ ᴏʟᴜşᴛᴜʀ ᴠᴇʏᴀ ʏöɴᴇᴛ"));
 
-inv.setItem(13, button(Material.COMPASS,
-        ChatColor.LIGHT_PURPLE + "ᴀçɪᴋ ᴏᴅᴀʟᴀʀ",
-        ChatColor.GRAY + "ᴅɪğᴇʀ ᴏʏᴜɴᴄᴜʟᴀʀɪɴ ᴏᴅᴀʟᴀʀɪɴɪ ɢöʀ"));
+        inv.setItem(13, button(Material.COMPASS,
+                ChatColor.LIGHT_PURPLE + "ᴀçɪᴋ ᴏᴅᴀʟᴀʀ",
+                ChatColor.GRAY + "ᴅɪğᴇʀ ᴏʏᴜɴᴄᴜʟᴀʀɪɴ ᴏᴅᴀʟᴀʀɪɴɪ ɢöʀ"));
 
-inv.setItem(15, button(Material.WRITABLE_BOOK,
-        ChatColor.LIGHT_PURPLE + "ᴅᴀᴠᴇᴛʟᴇʀ",
-        ChatColor.GRAY + "ɢᴇʟᴇɴ ᴏᴅᴀ ᴅᴀᴠᴇᴛʟᴇʀɪɴɪ ɢöʀ"));
+        inv.setItem(15, button(Material.WRITABLE_BOOK,
+                ChatColor.LIGHT_PURPLE + "ᴅᴀᴠᴇᴛʟᴇʀ",
+                ChatColor.GRAY + "ɢᴇʟᴇɴ ᴏᴅᴀ ᴅᴀᴠᴇᴛʟᴇʀɪɴɪ ɢöʀ"));
 
         player.openInventory(inv);
     }
@@ -199,6 +291,8 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
         UUID owner = memberRooms.get(player.getUniqueId());
 
         if (owner == null) {
+            if (!useRoomEntry(player)) return;
+
             Room room = new Room(player.getUniqueId(), player.getName());
             rooms.put(player.getUniqueId(), room);
             memberRooms.put(player.getUniqueId(), player.getUniqueId());
@@ -225,6 +319,7 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
         inv.setItem(12, button(Material.CHEST,
                 "§dᴏʏᴜɴᴄᴜ ᴋᴀᴘᴀѕɪᴛᴇѕɪ",
                 "§7ᴍᴇᴠᴄᴜᴛ: §f" + room.capacity,
+                "§7ᴍᴀᴋѕɪᴍᴜᴍ: §f20",
                 "§7ᴅᴇğɪşᴛɪʀᴍᴇᴋ ɪçɪɴ ᴛɪᴋʟᴀ"));
 
         inv.setItem(14, button(Material.PLAYER_HEAD,
@@ -259,8 +354,11 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
                 "§7ѕᴀʜɪᴘ: §f" + room.ownerName,
                 "§7ᴏʏᴜɴᴄᴜ: §f" + room.members.size()
                         + "/" + room.capacity,
+                "§7ᴛᴜʀ: §f" + Math.min(room.round, CHAMPIONSHIP_ROUNDS)
+                        + "/" + CHAMPIONSHIP_ROUNDS,
                 "§7ᴘᴜᴀɴɪɴ: §f"
-                        + room.points.getOrDefault(player.getUniqueId(), 0)));
+                        + room.points.getOrDefault(player.getUniqueId(), 0),
+                room.overtime ? "§eᴇᴋ ᴛᴜʀ: ʙᴇʀᴀʙᴇʀʟɪᴋ" : "§7ᴏʏᴜɴ ᴅᴇᴠᴀᴍ ᴇᴅɪʏᴏʀ"));
 
         inv.setItem(22, button(Material.OAK_DOOR,
                 "§cᴏᴅᴀᴅᴀɴ ᴀʏʀɪʟ"));
@@ -400,13 +498,9 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
             }
 
             case "SETTINGS" -> handleSettingsClick(player, holder, slot);
-
             case "ROOM" -> handleRoomClick(player, holder, slot);
-
             case "ROOM_LIST" -> handleRoomListClick(player, holder, slot);
-
             case "PLAYER_INVITES" -> handlePlayerInviteClick(player, holder, slot);
-
             case "INVITATIONS" -> handleInvitationClick(player, holder, slot);
         }
     }
@@ -415,19 +509,23 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
         Room room = rooms.get(holder.owner);
 
         if (room == null) return;
-
         if (!room.owner.equals(player.getUniqueId())) return;
 
         if (slot == 10) {
             room.publicRoom = !room.publicRoom;
             openRoomSettings(player);
+
         } else if (slot == 12) {
-            room.capacity = room.capacity >= 8 ? 2 : room.capacity + 2;
+            room.capacity = room.capacity >= MAX_ROOM_CAPACITY
+                    ? 2 : room.capacity + 2;
             openRoomSettings(player);
+
         } else if (slot == 14) {
             openPlayerInvites(player);
+
         } else if (slot == 16) {
             openRoom(player, room);
+
         } else if (slot == 22) {
             closeRoom(room);
             player.closeInventory();
@@ -489,6 +587,11 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
             return;
         }
 
+        if (room.members.size() >= room.capacity) {
+            player.sendMessage(PREFIX + ChatColor.RED + "ᴏᴅᴀ ᴅᴏʟᴜ!");
+            return;
+        }
+
         invitations.computeIfAbsent(targetId,
                 key -> new LinkedHashSet<>()).add(room.owner);
 
@@ -546,6 +649,8 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
             return;
         }
 
+        if (!useRoomEntry(player)) return;
+
         room.members.add(uuid);
         memberRooms.put(uuid, room.owner);
 
@@ -567,12 +672,20 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
 
         room.members.remove(uuid);
         room.choices.remove(uuid);
+        room.points.remove(uuid);
+        room.overtimePlayers.remove(uuid);
         memberRooms.remove(uuid);
 
         player.closeInventory();
         player.sendMessage(PREFIX + ChatColor.GRAY + "ᴏᴅᴀᴅᴀɴ ᴀʏʀɪʟᴅɪɴ.");
 
         notifyRoom(room, player.getName() + " ᴏᴅᴀᴅᴀɴ ᴀʏʀɪʟᴅɪ.");
+
+        if (room.overtime && room.overtimePlayers.size() == 1) {
+            finishChampionship(room, room.overtimePlayers.iterator().next());
+        } else {
+            resolveRoundIfReady(room);
+        }
     }
 
     private void closeRoom(Room room) {
@@ -599,9 +712,27 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
 
         if (!room.members.contains(uuid)) return;
 
+        if (room.finished) {
+            player.sendMessage(PREFIX + ChatColor.RED
+                    + "ʙᴜ ᴏᴅᴀᴅᴀ ᴏʏᴜɴ ᴛᴀᴍᴀᴍʟᴀɴᴅɪ. ʏᴇɴɪ ᴏᴅᴀ ᴏʟᴜşᴛᴜʀ.");
+            return;
+        }
+
+        if (room.overtime && !room.overtimePlayers.contains(uuid)) {
+            player.sendMessage(PREFIX + ChatColor.YELLOW
+                    + "ᴇᴋ ᴛᴜʀᴅᴀ ѕᴀᴅᴇᴄᴇ ᴇşɪᴛ ᴘᴜᴀɴʟɪ ᴏʏᴜɴᴄᴜʟᴀʀ ᴏʏɴᴀʀ.");
+            return;
+        }
+
         if (room.choices.containsKey(uuid)) {
             player.sendMessage(PREFIX + ChatColor.YELLOW
                     + "ʙᴜ ᴛᴜʀᴅᴀ ᴢᴀᴛᴇɴ ѕᴇçɪᴍ ʏᴀᴘᴛɪɴ.");
+            return;
+        }
+
+        if (economy == null) {
+            player.sendMessage(PREFIX + ChatColor.RED
+                    + "ᴠᴀᴜʟᴛ ᴇᴋᴏɴᴏᴍɪ ʙᴜʟᴜɴᴀᴍᴀᴅɪ. ʏöɴᴇᴛɪᴄɪʏᴇ ʙɪʟᴅɪʀ.");
             return;
         }
 
@@ -616,20 +747,36 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
     }
 
     private void resolveRoundIfReady(Room room) {
+        if (room.finished) return;
+
         List<UUID> active = new ArrayList<>();
 
-        for (UUID member : room.members) {
+        Set<UUID> candidates = room.overtime
+                ? room.overtimePlayers
+                : room.members;
+
+        for (UUID member : candidates) {
             if (Bukkit.getPlayer(member) != null) {
                 active.add(member);
             }
         }
 
-        if (active.isEmpty() || !room.choices.keySet().containsAll(active)) return;
+        if (active.size() < 2) return;
+
+        if (!room.choices.keySet().containsAll(active)) return;
 
         String result = ThreadLocalRandom.current().nextBoolean()
                 ? "YAZI" : "TURA";
 
-        notifyRoom(room, "§dѕᴏɴᴜç: §f" + result);
+        if (room.overtime) {
+            resolveOvertime(room, active, result);
+            return;
+        }
+
+        room.round++;
+
+        notifyRoom(room,
+                "§d" + room.round + ". ᴛᴜʀ ѕᴏɴᴜᴄᴜ: §f" + result);
 
         for (UUID member : active) {
             String choice = room.choices.get(member);
@@ -650,12 +797,103 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
 
                 if (target != null) {
                     sendToPlayer(target, PREFIX + ChatColor.RED
-                            + "ʙᴜ ᴛᴜʀ ᴏʟᴍᴀᴅɪ. ᴛᴇᴋʀᴀʀ ᴅᴇɴᴇ!");
+                            + "ʙᴜ ᴛᴜʀ ᴏʟᴍᴀᴅɪ.");
                 }
             }
         }
 
         room.choices.clear();
+
+        if (room.round >= CHAMPIONSHIP_ROUNDS) {
+            determineFinalists(room, active);
+        } else {
+            notifyRoom(room, "§dѕɪʀᴀᴅᴀᴋɪ ᴛᴜʀ: §f"
+                    + (room.round + 1) + "/" + CHAMPIONSHIP_ROUNDS);
+        }
+    }
+
+    private void determineFinalists(Room room, List<UUID> active) {
+        int highest = Integer.MIN_VALUE;
+
+        for (UUID uuid : active) {
+            highest = Math.max(highest,
+                    room.points.getOrDefault(uuid, 0));
+        }
+
+        Set<UUID> leaders = new LinkedHashSet<>();
+
+        for (UUID uuid : active) {
+            if (room.points.getOrDefault(uuid, 0) == highest) {
+                leaders.add(uuid);
+            }
+        }
+
+        if (leaders.size() == 1) {
+            finishChampionship(room, leaders.iterator().next());
+            return;
+        }
+
+        room.overtime = true;
+        room.overtimePlayers.clear();
+        room.overtimePlayers.addAll(leaders);
+
+        notifyRoom(room, "§e10 ᴛᴜʀ ᴛᴀᴍᴀᴍʟᴀɴᴅɪ! ᴘᴜᴀɴʟᴀʀ ᴇşɪᴛ.");
+        notifyRoom(room, "§dᴇᴋ ᴛᴜʀ ʙᴀşʟɪʏᴏʀ! §fѕᴀᴅᴇᴄᴇ ᴇşɪᴛ ᴘᴜᴀɴʟɪʟᴀʀ ᴏʏɴᴀʀ.");
+    }
+
+    private void resolveOvertime(Room room, List<UUID> active, String result) {
+        notifyRoom(room, "§eᴇᴋ ᴛᴜʀ ѕᴏɴᴜᴄᴜ: §f" + result);
+
+        List<UUID> correctPlayers = new ArrayList<>();
+
+        for (UUID member : active) {
+            if (result.equals(room.choices.get(member))) {
+                correctPlayers.add(member);
+            }
+        }
+
+        room.choices.clear();
+
+        if (correctPlayers.size() == 1) {
+            finishChampionship(room, correctPlayers.get(0));
+            return;
+        }
+
+        if (correctPlayers.isEmpty()) {
+            notifyRoom(room, "§eᴇᴋ ᴛᴜʀᴅᴀ ᴋɪᴍѕᴇ ᴅᴏğʀᴜ ᴛᴀʜᴍɪɴ ʏᴀᴘᴀᴍᴀᴅɪ. ʏᴇɴɪ ᴇᴋ ᴛᴜʀ!");
+        } else {
+            notifyRoom(room, "§eʙɪʀᴅᴇɴ ғᴀᴢʟᴀ ᴅᴏğʀᴜ ᴛᴀʜᴍɪɴ ᴠᴀʀ. ʏᴇɴɪ ᴇᴋ ᴛᴜʀ!");
+        }
+    }
+
+    private void finishChampionship(Room room, UUID championId) {
+        if (room.finished) return;
+
+        room.finished = true;
+
+        OfflinePlayer champion = Bukkit.getOfflinePlayer(championId);
+
+        EconomyResponse response =
+                economy.depositPlayer(champion, CHAMPION_REWARD);
+
+        if (response.transactionSuccess()) {
+            String championName = champion.getName() == null
+                    ? championId.toString()
+                    : champion.getName();
+
+            notifyRoom(room, "§d§lᴀᴜʀᴇʟɪᴀ Şᴀᴍᴘɪʏᴏɴᴜ: §f" + championName);
+            notifyRoom(room, "§aŞᴀᴍᴘɪʏᴏɴᴀ 1.000.000 ᴏʏᴜɴ ᴘᴀʀᴀѕɪ ᴠᴇʀɪʟᴅɪ!");
+            notifyRoom(room, "§7ʙᴜ ᴏᴅᴀᴅᴀᴋɪ ᴛᴜʀɴᴜᴠᴀ ᴛᴀᴍᴀᴍʟᴀɴᴅɪ.");
+
+            getLogger().info("AureliaCoinflip: " + championName
+                    + " oyuncusuna 1.000.000 sampiyon odulu verildi.");
+
+        } else {
+            notifyRoom(room, "§cŞᴀᴍᴘɪʏᴏɴ ʙᴇʟɪʀʟᴇɴᴅɪ ᴀɴᴄᴀ ᴘᴀʀᴀ ᴏᴅᴇᴍᴇѕɪ ʙᴀşᴀʀɪѕɪᴢ!");
+            notifyRoom(room, "§cʟüᴛғᴇɴ ʏöɴᴇᴛɪᴄɪʏᴇ ʙɪʟᴅɪʀɪɴ.");
+            getLogger().severe("Sampiyon odemesi basarisiz: "
+                    + response.errorMessage);
+        }
     }
 
     private void notifyRoom(Room room, String message) {
@@ -714,9 +952,14 @@ inv.setItem(15, button(Material.WRITABLE_BOOK,
         final Set<UUID> members = new LinkedHashSet<>();
         final Map<UUID, String> choices = new HashMap<>();
         final Map<UUID, Integer> points = new HashMap<>();
+        final Set<UUID> overtimePlayers = new LinkedHashSet<>();
 
         boolean publicRoom = true;
+        boolean overtime = false;
+        boolean finished = false;
+
         int capacity = 4;
+        int round = 0;
 
         Room(UUID owner, String ownerName) {
             this.owner = owner;
