@@ -1,0 +1,16 @@
+name: AureliaCoinflip
+version: 1.0.0
+main: net.aurelia.coinflip.AureliaCoinflip
+api-version: '1.21'
+folia-supported: true
+author: Aurelia Network
+description: Bahissiz yazı-tura mini oyunu.
+commands:
+  cf:
+    description: Aurelia yazı-tura menüsünü açar.
+    usage: /cf [oyna|yardim]
+    aliases: [coinflip]
+permissions:
+  aureliacoinflip.admin:
+    description: AureliaCoinflip yönetim izni.
+    default: op
