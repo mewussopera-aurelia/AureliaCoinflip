@@ -180,17 +180,17 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         GuiHolder holder = new GuiHolder("MAIN", null);
         Inventory inv = createGui(holder, 27, MENU_TITLE);
 
-        inv.setItem(11, button(Material.CHEST,
-                "&#A970FFᴏᴅᴀᴍ",
-                "§7ᴏᴅᴀ ᴏʟᴜşᴛᴜʀ ᴠᴇʏᴀ ʏöɴᴇᴛ"));
+       inv.setItem(11, button(Material.CHEST,
+        ChatColor.LIGHT_PURPLE + "ᴏᴅᴀᴍ",
+        ChatColor.GRAY + "ᴏᴅᴀ ᴏʟᴜşᴛᴜʀ ᴠᴇʏᴀ ʏöɴᴇᴛ"));
 
-        inv.setItem(13, button(Material.COMPASS,
-                "&#A970FFᴀçɪᴋ ᴏᴅᴀʟᴀʀ",
-                "§7ᴅɪğᴇʀ ᴏʏᴜɴᴄᴜʟᴀʀɪɴ ᴏᴅᴀʟᴀʀɪɴɪ ɢöʀ"));
+inv.setItem(13, button(Material.COMPASS,
+        ChatColor.LIGHT_PURPLE + "ᴀçɪᴋ ᴏᴅᴀʟᴀʀ",
+        ChatColor.GRAY + "ᴅɪğᴇʀ ᴏʏᴜɴᴄᴜʟᴀʀɪɴ ᴏᴅᴀʟᴀʀɪɴɪ ɢöʀ"));
 
-        inv.setItem(15, button(Material.WRITABLE_BOOK,
-                "&#A970FFᴅᴀᴠᴇᴛʟᴇʀ",
-                "§7ɢᴇʟᴇɴ ᴏᴅᴀ ᴅᴀᴠᴇᴛʟᴇʀɪɴɪ ɢöʀ"));
+inv.setItem(15, button(Material.WRITABLE_BOOK,
+        ChatColor.LIGHT_PURPLE + "ᴅᴀᴠᴇᴛʟᴇʀ",
+        ChatColor.GRAY + "ɢᴇʟᴇɴ ᴏᴅᴀ ᴅᴀᴠᴇᴛʟᴇʀɪɴɪ ɢöʀ"));
 
         player.openInventory(inv);
     }
