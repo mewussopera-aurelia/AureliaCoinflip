@@ -1,4 +1,3 @@
-
 package net.aurelia.coinflip;
 
 import java.time.LocalDate;
@@ -29,11 +28,12 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class AureliaCoinflip extends JavaPlugin implements Listener, TabExecutor {
 
+    // Renkler: GOLD = turuncu, YELLOW = sarı
     private static final String PREFIX =
-            ChatColor.LIGHT_PURPLE + "ᴀᴜʀᴇʟɪᴀ " + ChatColor.GRAY + "» ";
+            ChatColor.YELLOW + "ᴀᴜʀᴇʟɪᴀ " + ChatColor.GRAY + "» ";
 
     private static final String MENU_TITLE =
-            ChatColor.DARK_PURPLE + "ᴀᴜʀᴇʟɪᴀ ᴄᴏɪɴғʟɪᴘ";
+            ChatColor.GOLD + "ᴀᴜʀᴇʟɪᴀ ᴄᴏɪɴғʟɪᴘ";
 
     private static final int DAILY_LIMIT = 20;
     private static final int DAILY_ROOM_LIMIT = 5;
@@ -229,13 +229,13 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         if (args[0].equalsIgnoreCase("hak")) {
             player.sendMessage(PREFIX + ChatColor.WHITE
                     + "ᴋᴀʟᴀɴ ᴏʏᴜɴ ʜᴀᴋᴋɪɴ: "
-                    + ChatColor.LIGHT_PURPLE
+                    + ChatColor.YELLOW
                     + getRemainingPlays(player.getUniqueId())
                     + "/" + DAILY_LIMIT);
 
             player.sendMessage(PREFIX + ChatColor.WHITE
                     + "ᴋᴀʟᴀɴ ᴏᴅᴀ ᴋᴀᴛɪʟɪᴍɪ: "
-                    + ChatColor.LIGHT_PURPLE
+                    + ChatColor.YELLOW
                     + getRemainingRoomEntries(player.getUniqueId())
                     + "/" + DAILY_ROOM_LIMIT);
             return true;
@@ -273,15 +273,15 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         Inventory inv = createGui(holder, 27, MENU_TITLE);
 
         inv.setItem(11, button(Material.CHEST,
-                ChatColor.LIGHT_PURPLE + "ᴏᴅᴀᴍ",
+                ChatColor.YELLOW + "ᴏᴅᴀᴍ",
                 ChatColor.GRAY + "ᴏᴅᴀ ᴏʟᴜşᴛᴜʀ ᴠᴇʏᴀ ʏöɴᴇᴛ"));
 
         inv.setItem(13, button(Material.COMPASS,
-                ChatColor.LIGHT_PURPLE + "ᴀçɪᴋ ᴏᴅᴀʟᴀʀ",
+                ChatColor.YELLOW + "ᴀçɪᴋ ᴏᴅᴀʟᴀʀ",
                 ChatColor.GRAY + "ᴅɪğᴇʀ ᴏʏᴜɴᴄᴜʟᴀʀɪɴ ᴏᴅᴀʟᴀʀɪɴɪ ɢöʀ"));
 
         inv.setItem(15, button(Material.WRITABLE_BOOK,
-                ChatColor.LIGHT_PURPLE + "ᴅᴀᴠᴇᴛʟᴇʀ",
+                ChatColor.YELLOW + "ᴅᴀᴠᴇᴛʟᴇʀ",
                 ChatColor.GRAY + "ɢᴇʟᴇɴ ᴏᴅᴀ ᴅᴀᴠᴇᴛʟᴇʀɪɴɪ ɢöʀ"));
 
         player.openInventory(inv);
@@ -310,20 +310,20 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
 
         GuiHolder holder = new GuiHolder("SETTINGS", owner);
         Inventory inv = createGui(holder, 27,
-                "§5ᴀᴜʀᴇʟɪᴀ » ᴏᴅᴀ ᴀʏᴀʀʟᴀʀɪ");
+                "§6ᴀᴜʀᴇʟɪᴀ » ᴏᴅᴀ ᴀʏᴀʀʟᴀʀɪ");
 
         inv.setItem(10, button(Material.ENDER_EYE,
                 room.publicRoom ? "§aᴀçɪᴋ ᴏᴅᴀ" : "§cöᴢᴇʟ ᴏᴅᴀ",
                 "§7ᴅᴇğɪşᴛɪʀᴍᴇᴋ ɪçɪɴ ᴛɪᴋʟᴀ"));
 
         inv.setItem(12, button(Material.CHEST,
-                "§dᴏʏᴜɴᴄᴜ ᴋᴀᴘᴀѕɪᴛᴇѕɪ",
+                "§eᴏʏᴜɴᴄᴜ ᴋᴀᴘᴀѕɪᴛᴇѕɪ",
                 "§7ᴍᴇᴠᴄᴜᴛ: §f" + room.capacity,
                 "§7ᴍᴀᴋѕɪᴍᴜᴍ: §f20",
                 "§7ᴅᴇğɪşᴛɪʀᴍᴇᴋ ɪçɪɴ ᴛɪᴋʟᴀ"));
 
         inv.setItem(14, button(Material.PLAYER_HEAD,
-                "§dᴏʏᴜɴᴄᴜ ᴅᴀᴠᴇᴛ ᴇᴛ",
+                "§eᴏʏᴜɴᴄᴜ ᴅᴀᴠᴇᴛ ᴇᴛ",
                 "§7çᴇᴠʀɪᴍɪçɪ ᴏʏᴜɴᴄᴜ ѕᴇç"));
 
         inv.setItem(16, button(Material.ARROW,
@@ -339,10 +339,10 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
     private void openRoom(Player player, Room room) {
         GuiHolder holder = new GuiHolder("ROOM", room.owner);
         Inventory inv = createGui(holder, 27,
-                "§5ᴀᴜʀᴇʟɪᴀ » " + room.name);
+                "§6ᴀᴜʀᴇʟɪᴀ » " + room.name);
 
         inv.setItem(10, button(Material.GOLD_INGOT,
-                "§dʏᴀᴢɪ",
+                "§eʏᴀᴢɪ",
                 "§7ʏᴀᴢɪ ᴛᴀʜᴍɪɴɪɴɪ ѕᴇç"));
 
         inv.setItem(16, button(Material.IRON_INGOT,
@@ -350,7 +350,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
                 "§7ᴛᴜʀᴀ ᴛᴀʜᴍɪɴɪɴɪ ѕᴇç"));
 
         inv.setItem(13, button(Material.BOOK,
-                "§dᴏᴅᴀ ʙɪʟɢɪѕɪ",
+                "§eᴏᴅᴀ ʙɪʟɢɪѕɪ",
                 "§7ѕᴀʜɪᴘ: §f" + room.ownerName,
                 "§7ᴏʏᴜɴᴄᴜ: §f" + room.members.size()
                         + "/" + room.capacity,
@@ -365,7 +365,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
 
         if (room.owner.equals(player.getUniqueId())) {
             inv.setItem(26, button(Material.COMPARATOR,
-                    "§dᴏᴅᴀ ᴀʏᴀʀʟᴀʀɪ"));
+                    "§eᴏᴅᴀ ᴀʏᴀʀʟᴀʀɪ"));
         }
 
         player.openInventory(inv);
@@ -374,7 +374,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
     private void openRoomList(Player player) {
         GuiHolder holder = new GuiHolder("ROOM_LIST", null);
         Inventory inv = createGui(holder, 54,
-                "§5ᴀᴜʀᴇʟɪᴀ » ᴀçɪᴋ ᴏᴅᴀʟᴀʀ");
+                "§6ᴀᴜʀᴇʟɪᴀ » ᴀçɪᴋ ᴏᴅᴀʟᴀʀ");
 
         int slot = 10;
 
@@ -384,7 +384,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
             if (slot > 43) break;
 
             inv.setItem(slot, button(Material.PAPER,
-                    "§d" + room.name,
+                    "§e" + room.name,
                     "§7ѕᴀʜɪᴘ: §f" + room.ownerName,
                     "§7ᴏʏᴜɴᴄᴜ: §f" + room.members.size()
                             + "/" + room.capacity,
@@ -409,7 +409,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
 
         GuiHolder holder = new GuiHolder("PLAYER_INVITES", owner);
         Inventory inv = createGui(holder, 54,
-                "§5ᴀᴜʀᴇʟɪᴀ » ᴏʏᴜɴᴄᴜ ᴅᴀᴠᴇᴛ ᴇᴛ");
+                "§6ᴀᴜʀᴇʟɪᴀ » ᴏʏᴜɴᴄᴜ ᴅᴀᴠᴇᴛ ᴇᴛ");
 
         int slot = 10;
 
@@ -418,7 +418,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
             if (memberRooms.containsKey(target.getUniqueId())) continue;
 
             inv.setItem(slot, button(Material.PLAYER_HEAD,
-                    "§d" + target.getName(),
+                    "§e" + target.getName(),
                     "§7ᴅᴀᴠᴇᴛ ɢöɴᴅᴇʀᴍᴇᴋ ɪçɪɴ ᴛɪᴋʟᴀ"));
 
             holder.targets.put(slot, target.getUniqueId());
@@ -436,7 +436,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
     private void openInvitations(Player player) {
         GuiHolder holder = new GuiHolder("INVITATIONS", null);
         Inventory inv = createGui(holder, 54,
-                "§5ᴀᴜʀᴇʟɪᴀ » ɢᴇʟᴇɴ ᴅᴀᴠᴇᴛʟᴇʀ");
+                "§6ᴀᴜʀᴇʟɪᴀ » ɢᴇʟᴇɴ ᴅᴀᴠᴇᴛʟᴇʀ");
 
         Set<UUID> received = invitations.getOrDefault(
                 player.getUniqueId(), new LinkedHashSet<>());
@@ -595,7 +595,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         invitations.computeIfAbsent(targetId,
                 key -> new LinkedHashSet<>()).add(room.owner);
 
-        sendToPlayer(target, PREFIX + ChatColor.LIGHT_PURPLE
+        sendToPlayer(target, PREFIX + ChatColor.YELLOW
                 + room.ownerName + " ѕᴀɴᴀ ᴏᴅᴀ ᴅᴀᴠᴇᴛɪ ɢöɴᴅᴇʀᴅɪ! /cf davetler");
 
         player.sendMessage(PREFIX + ChatColor.GREEN
@@ -740,7 +740,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
 
         room.choices.put(uuid, choice);
 
-        player.sendMessage(PREFIX + ChatColor.LIGHT_PURPLE
+        player.sendMessage(PREFIX + ChatColor.YELLOW
                 + "ѕᴇçɪᴍɪɴ ᴀʟɪɴᴅɪ. ᴅɪğᴇʀ ᴏʏᴜɴᴄᴜʟᴀʀ ʙᴇᴋʟᴇɴɪʏᴏʀ...");
 
         resolveRoundIfReady(room);
@@ -776,7 +776,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         room.round++;
 
         notifyRoom(room,
-                "§d" + room.round + ". ᴛᴜʀ ѕᴏɴᴜᴄᴜ: §f" + result);
+                "§6" + room.round + ". ᴛᴜʀ ѕᴏɴᴜᴄᴜ: §f" + result);
 
         for (UUID member : active) {
             String choice = room.choices.get(member);
@@ -807,7 +807,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         if (room.round >= CHAMPIONSHIP_ROUNDS) {
             determineFinalists(room, active);
         } else {
-            notifyRoom(room, "§dѕɪʀᴀᴅᴀᴋɪ ᴛᴜʀ: §f"
+            notifyRoom(room, "§6ѕɪʀᴀᴅᴀᴋɪ ᴛᴜʀ: §f"
                     + (room.round + 1) + "/" + CHAMPIONSHIP_ROUNDS);
         }
     }
@@ -838,7 +838,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
         room.overtimePlayers.addAll(leaders);
 
         notifyRoom(room, "§e10 ᴛᴜʀ ᴛᴀᴍᴀᴍʟᴀɴᴅɪ! ᴘᴜᴀɴʟᴀʀ ᴇşɪᴛ.");
-        notifyRoom(room, "§dᴇᴋ ᴛᴜʀ ʙᴀşʟɪʏᴏʀ! §fѕᴀᴅᴇᴄᴇ ᴇşɪᴛ ᴘᴜᴀɴʟɪʟᴀʀ ᴏʏɴᴀʀ.");
+        notifyRoom(room, "§6ᴇᴋ ᴛᴜʀ ʙᴀşʟɪʏᴏʀ! §fѕᴀᴅᴇᴄᴇ ᴇşɪᴛ ᴘᴜᴀɴʟɪʟᴀʀ ᴏʏɴᴀʀ.");
     }
 
     private void resolveOvertime(Room room, List<UUID> active, String result) {
@@ -881,7 +881,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
                     ? championId.toString()
                     : champion.getName();
 
-            notifyRoom(room, "§d§lᴀᴜʀᴇʟɪᴀ Şᴀᴍᴘɪʏᴏɴᴜ: §f" + championName);
+            notifyRoom(room, "§6§lᴀᴜʀᴇʟɪᴀ Şᴀᴍᴘɪʏᴏɴᴜ: §f" + championName);
             notifyRoom(room, "§aŞᴀᴍᴘɪʏᴏɴᴀ 1.000.000 ᴏʏᴜɴ ᴘᴀʀᴀѕɪ ᴠᴇʀɪʟᴅɪ!");
             notifyRoom(room, "§7ʙᴜ ᴏᴅᴀᴅᴀᴋɪ ᴛᴜʀɴᴜᴠᴀ ᴛᴀᴍᴀᴍʟᴀɴᴅɪ.");
 
@@ -889,7 +889,7 @@ public final class AureliaCoinflip extends JavaPlugin implements Listener, TabEx
                     + " oyuncusuna 1.000.000 sampiyon odulu verildi.");
 
         } else {
-            notifyRoom(room, "§cŞᴀᴍᴘɪʏᴏɴ ʙᴇʟɪʀʟᴇɴᴅɪ ᴀɴᴄᴀ ᴘᴀʀᴀ ᴏᴅᴇᴍᴇѕɪ ʙᴀşᴀʀɪѕɪᴢ!");
+            notifyRoom(room, "§cŞᴀᴍᴘɪʏᴏɴ ʙᴇʟɪʀʟᴇɴᴅɪ ᴀɴᴄᴀᴋ ᴘᴀʀᴀ ᴏᴅᴇᴍᴇѕɪ ʙᴀşᴀʀɪѕɪᴢ!");
             notifyRoom(room, "§cʟüᴛғᴇɴ ʏöɴᴇᴛɪᴄɪʏᴇ ʙɪʟᴅɪʀɪɴ.");
             getLogger().severe("Sampiyon odemesi basarisiz: "
                     + response.errorMessage);
